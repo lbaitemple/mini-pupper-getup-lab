@@ -60,3 +60,17 @@ const bCheckpoint=JSON.parse(JSON.stringify(big.export()));const bRestored=PPO.f
 assert.throws(()=>PPO.from({...bCheckpoint,architecture:'small'}),/architecture/);assert.throws(()=>PPO.from({...bCheckpoint,critic:p.critic.export()}),/architecture/);assert.throws(()=>new PPO('bad'),/Unsupported/);
 const legacy=p.export();delete legacy.architecture;assert.equal(PPO.from(legacy).architecture,'small');assert.equal(p.architecture,'small');assert.equal(ARCHITECTURES.small.actor[1],64);
 console.log('Large architecture: parameter counts, finite-difference gradients, incremental PPO, every-layer updates, checkpoint compatibility and legacy import passed');
+
+// Reward plot must retain the same x-axis for all episode lengths.
+const {drawRewardChart,POLICY_DT,MAX_EPISODE_STEPS,MAX_EPISODE_SECONDS}=await import('./reward-chart.js');
+assert.equal(POLICY_DT,0.02);assert.equal(MAX_EPISODE_STEPS,400);assert.equal(MAX_EPISODE_SECONDS,8);
+const calls={labels:[],dots:[],points:[]};
+const ctx={clearRect(){},fillText(t,x,y){calls.labels.push([t,x,y])},beginPath(){},moveTo(){},lineTo(x,y){calls.points.push([x,y])},stroke(){},arc(x,y){calls.dots.push([x,y])},fill(){}};
+const fake={width:560,height:210,getContext:()=>ctx};
+for(const n of [0,100,175,400]){
+  calls.labels=[];calls.dots=[];calls.points=[];
+  drawRewardChart(fake,Array.from({length:n},(_,i)=>[.01,(i+1)*.01]));
+  assert.deepEqual(calls.labels.filter(x=>x[2]===184).map(x=>x[0]),['0','2','4','6','8']);
+  assert.equal(calls.dots.at(-1)[0],48+(544-48)*n/400);
+}
+console.log('Fixed reward time axis: reset, 2-second labels, partial and full episode endpoints passed');

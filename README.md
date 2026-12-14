@@ -85,3 +85,7 @@ Both architectures use the same observations, action decoder, reward function, E
 Stop training before changing architecture. Each architecture retains its own weights, Adam moments, update count and episode history in memory until the page reloads. Reset training resets only the selected architecture. Save a checkpoint to retain weights between sessions. Loading a checkpoint automatically selects its matching architecture and replaces that architecture's in-memory weights/history; the other architecture is unchanged. Old 64–64 JSON checkpoints remain compatible. Adam state and episode history are not saved.
 
 The official actor has a matching large actor shape but different trained weights, observations preprocessing and physics assumptions. The large browser actor is newly initialized, not an official pretrained policy. Successful recovery requires training and evaluation.
+
+
+### Reward monitor time axis
+The cumulative reward chart begins at (0 s, 0 reward) and uses a fixed 0–8 s simulated-time axis with ticks every 2 seconds (100 policy steps). An early recovery ends the plotted line at the actual elapsed time. The monitor also displays elapsed time and step count; both reset for each new episode. The playback speed does not change the simulated-time axis.
