@@ -1,1 +1,47 @@
-# mini-pupper-getup-lab
+# Mini Pupper Get-up Lab
+
+A static teaching website for *Physical AI for Everyone*. Live MuJoCo physics (WebAssembly), not prerecorded motion. Chrome or Edge on a desktop is recommended. No Python, GPU or backend is needed by the visitor. Network access is needed to retrieve the upstream SKU1 XML and actor files from GitHub.
+
+## Publish with GitHub Pages
+
+1. Create an empty public repository (suggested name `mini-pupper-getup-lab`).
+2. Extract this ZIP and commit all of its contents **including `.github/workflows/pages.yml`** at the root of the repository. Do not upload the ZIP alone. Using Terminal:
+
+```sh
+cd mini-pupper-web
+git init -b main
+git add .
+git commit -m 'Add interactive Mini Pupper get-up lab'
+git remote add origin https://github.com/YOUR-USERNAME/mini-pupper-getup-lab.git
+git push -u origin main
+```
+
+3. In the repository, go to Settings → Pages → Build and deployment → Source → **GitHub Actions**. Then open Actions → Deploy lab to Pages → Run workflow (main), if it did not run successfully already.
+4. GitHub will show the public site URL, normally `https://YOUR-USERNAME.github.io/mini-pupper-getup-lab/`.
+
+## Run locally
+
+Node.js 22 recommended. From the extracted directory:
+
+```sh
+npm install
+npm test
+npm run dev
+```
+
+Open the local URL shown by Vite (normally `http://localhost:5173`). `npm run build` generates `dist/`, which may also be hosted by any static web server. The HTML source alone is not a standalone page: it requires the npm dependencies and the Vite build/dev server.
+
+## Use
+
+- **Reset pose:** seven initial orientations; inspect tilt and pose score without advancing the simulation.
+- **Run get-up:** official exported actor (experimental), the browser-trained actor, or stand-target baseline; pause, slow down or single-step.
+- **Train:** actual clipped PPO with linear Gaussian actor and linear critic, 45 inputs, 12 actions, fixed standard deviation, GAE, normalized advantages, four minibatch epochs, SGD, four complete episodes per update. Rewards adjustable before training. Training is not guaranteed to converge. Export learned weights as JSON.
+- Pose reward `(1+cos(tilt))/2` is an explanatory score. The actual browser training reward uses integrated orientation and height progress, fallen tax, stand tracking, action change and joint velocity costs and a one-time success bonus. It omits the official torque cost, uses approximate height thresholds and stops after 8 s or 0.5 s of stable posture. No artificial success or animation is substituted.
+
+## Model and limitations
+
+The app fetches MangDang's published SKU1 MJCF and calibration and strips mesh and ghost geometry, replacing feet with spheres, adding a display box and a plane. It retains the 12 actuator topology and four knee-drive tendons, original CAD inertias and position servos. It does not reproduce the calibrated MD-300 actuator dynamics, measured mass randomization, joint limit envelope, GPU terrain, sensor noise, or exact action decoder. The official actor is loaded from the original NPZ and evaluated using its ELU layers; applying it to this different plant is experimental, not a validated recovery result. Browser PPO is a small educational implementation with SGD, not the official neural PPO trainer. This page is for simulation only.
+
+Upstream sources: [Mini Pupper RL](https://github.com/mangdangroboticsclub/mini-pupper-4-rl), [Mini Pupper Sim](https://github.com/mangdangroboticsclub/mini-pupper-4-sim), [MuJoCo](https://github.com/google-deepmind/mujoco). The application retrieves upstream files at runtime from their main branches; upstream changes may affect compatibility. MuJoCo is used via its official npm package. The model and policy remain subject to their original repository licenses. Three.js and fflate are npm dependencies.
+
+Validation: JS syntax and reward/PPO unit tests were run. The development container has no network access to npm or GitHub raw downloads; the full browser build, WASM startup, and robot recovery have not been verified. GitHub Actions runs the unit tests and build during deployment; test the browser before presenting.
