@@ -58,3 +58,7 @@ The viewer now composes world body transforms (`xpos`, `xmat`) with each collisi
 
 ### Horizontal dashboard edition
 On desktop windows at least 1050 CSS pixels wide, Live physics, Reward monitor and Train a PPO policy appear in a single row. Narrower windows use two or one column for readability. Only CSS layout changed; the V3 simulation and policy code are unchanged.
+
+## Recovery compatibility revision
+
+This revision retains the horizontal UI. The official exported NPZ now supplies the action scale, filter, phase duration, and decoder bounds (including the hip envelope and knee tendon coupling). On load the browser compares its actor output to the NPZ's reference input/output fixtures; a mismatch disables official inference. The model incorporates measured total mass and COM, abduction/calf limits, and recovery contact masks based on the upstream SKU1 model. The training-style start toggle adds modest random joint angles and an elevated start, rather than always putting the robot at the floor in the calibrated standing joint configuration. This is an adaptation, not the original training distribution. The position-actuator dynamics still differ from the original MD-300/BAM actuator; neither the complete browser rollout nor recovery success has been verified. If the actor passes the reference test but recovery fails, use the native CPU MD-300 plant or implement the calibrated actuator model in WASM/JavaScript before claiming official-policy compatibility.

@@ -15,3 +15,18 @@ let [t]=geometryTransforms({xpos:new Float64Array([0,0,0,0,0,.04]),xmat:new Floa
 let [fallback]=geometryTransforms({geom_xpos:new Float64Array([0,0,0,.1,.2,.3]),geom_xmat:new Float64Array([...identity,...flip])},[item]);assert.deepEqual(fallback.pos,[.1,.2,.3]);assert.deepEqual(fallback.mat,flip);
 assert.throws(()=>geometryTransforms({},[item]),/Invalid world transform/);
 console.log('Body/local geometry transform and direct-transform fallback tests passed');
+
+// Policy decoder: metadata-defined bounds, coupled knee and 20-degree slew.
+const {decodeTarget,npy}=await import('./policy-adapter.js');
+const scales=Array(12).fill(1);
+let dec=decodeTarget(Array(12).fill(1),z,z,scales,{action_filter_alpha:0});
+assert.ok(dec.target.every(x=>Math.abs(x-Math.PI/9)<1e-12));
+const bounds={lo:Array(12).fill(-.1),hi:Array(12).fill(.1),tendon_coefs:Array.from({length:4},()=>[-1,1]),calf_range:Array.from({length:4},()=>[0,.05])};
+dec=decodeTarget(Array(12).fill(1),z,z,scales,{action_filter_alpha:0,bounds});
+assert.ok(dec.target.every(x=>x<=.1&&x>=-.1));
+assert.ok(Math.abs(dec.target[2]+.05)<1e-12);
+// NPY scalar Unicode metadata format used by numpy.savez.
+const str='{"kind":"getup"}', hdr=new TextEncoder().encode(`{'descr': '<U${str.length}', 'fortran_order': False, 'shape': (), }\n`), buf=new Uint8Array(10+hdr.length+str.length*4);
+buf.set([147,78,85,77,80,89,1,0]);new DataView(buf.buffer).setUint16(8,hdr.length,true);buf.set(hdr,10);for(let i=0;i<str.length;i++)new DataView(buf.buffer).setUint32(10+hdr.length+4*i,str.charCodeAt(i),true);
+assert.equal(npy(buf).a,str);
+console.log('Policy metadata, bounds and action decoder tests passed');
