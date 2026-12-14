@@ -35,7 +35,7 @@ Open the local URL shown by Vite (normally `http://localhost:5173`). `npm run bu
 
 - **Reset pose:** seven initial orientations; inspect tilt and pose score without advancing the simulation.
 - **Run get-up:** official exported actor (experimental), the browser-trained actor, or stand-target baseline; pause, slow down or single-step.
-- **Train:** actual clipped PPO with independent 45–64–64–12 Gaussian actor and 45–64–64–1 critic, ELU hidden layers, linear output layers, fixed standard deviation 0.45, GAE, normalized advantages, four minibatch epochs, Adam, four complete episodes per update. Rewards adjustable before training. Training is not guaranteed to converge. Save and load actor and critic weights as JSON (Adam moments reset on load).
+- **Train:** actual clipped PPO with independent Gaussian actor and critic networks (selectable 64–64 or 512–256–128 hidden layers), ELU hidden layers, linear output layers, fixed standard deviation 0.45, GAE, normalized advantages, four minibatch epochs, Adam, four complete episodes per update. Rewards adjustable before training. Training is not guaranteed to converge. Save and load actor and critic weights as JSON (Adam moments reset on load).
 - Pose reward `(1+cos(tilt))/2` is an explanatory score. The actual browser training reward uses integrated orientation and height progress, fallen tax, stand tracking, action change and joint velocity costs and a one-time success bonus. It omits the official torque cost, uses approximate height thresholds and stops after 8 s or 0.5 s of stable posture. No artificial success or animation is substituted.
 
 ## Model and limitations
@@ -63,10 +63,25 @@ On desktop windows at least 1050 CSS pixels wide, Live physics, Reward monitor a
 
 This revision retains the horizontal UI. The official exported NPZ now supplies the action scale, filter, phase duration, and decoder bounds (including the hip envelope and knee tendon coupling). On load the browser compares its actor output to the NPZ's reference input/output fixtures; a mismatch disables official inference. The model incorporates measured total mass and COM, abduction/calf limits, and recovery contact masks based on the upstream SKU1 model. The training-style start toggle adds modest random joint angles and an elevated start, rather than always putting the robot at the floor in the calibrated standing joint configuration. This is an adaptation, not the original training distribution. The position-actuator dynamics still differ from the original MD-300/BAM actuator; neither the complete browser rollout nor recovery success has been verified. If the actor passes the reference test but recovery fails, use the native CPU MD-300 plant or implement the calibrated actuator model in WASM/JavaScript before claiming official-policy compatibility.
 
-## Neural PPO edition (45–64–64)
+## Selectable neural PPO architectures
 
 The default policy is the browser actor, randomly initialized (not pretrained). Select the separately labeled official actor only to compare the original larger network. Its download cannot change the browser training decoder. Start with the easy curriculum (45° and 90°), then choose mixed poses or upside down. Stop training and click Run get-up to evaluate the deterministic actor, or save a JSON checkpoint to reuse it. The checkpoint contains both networks, fixed exploration scale and update count; the Adam optimizer state and learning curves are not saved.
 
 Actor: 45 → 64 → 64 → 12 (7,884 parameters); critic: 45 → 64 → 64 → 1 (7,169 parameters). Both use ELU and full backpropagation. Adam defaults to 0.0003, with global gradient-norm clipping at 0.5 per network. PPO uses gamma=0.99, lambda=0.95, ratio clip=0.2, four epochs, minibatches of 64, fixed Gaussian standard deviation 0.45 and four complete episodes per update. The eight-second episode horizon is treated as terminal. Optimization is split across animation frames. Stopping during optimization keeps completed minibatch changes and discards unfinished work. Reward settings and learning rate are locked during training.
 
 Tests verify architecture and parameter counts, numerical gradients, Adam updates to every layer, policy checkpoint round-trip, reward and geometry transforms and original actor decoder helpers. This is not a trained recovery checkpoint; actual get-up and browser performance require local testing.
+
+### Network architecture comparison
+
+In the training panel choose **Compact (64–64)** or **Large (512–256–128)**.
+
+| Architecture | Actor | Critic | Total weights and biases |
+|---|---|---|---:|
+| Compact (default) | 45–64–64–12 (7,884) | 45–64–64–1 (7,169) | 15,053 |
+| Large | 45–512–256–128–12 (189,324) | 45–512–256–128–1 (187,905) | 377,229 |
+
+Both architectures use the same observations, action decoder, reward function, ELU, PPO and Adam settings. Both browser actors begin randomly initialized; the separately downloaded official actor is not used to initialize either trainer. The large network has approximately 25 times as many trainable parameters and may train substantially slower. Its gradient calculation yields after eight samples to keep the browser more responsive, without changing the minibatch size.
+
+Stop training before changing architecture. Each architecture retains its own weights, Adam moments, update count and episode history in memory until the page reloads. Reset training resets only the selected architecture. Save a checkpoint to retain weights between sessions. Loading a checkpoint automatically selects its matching architecture and replaces that architecture's in-memory weights/history; the other architecture is unchanged. Old 64–64 JSON checkpoints remain compatible. Adam state and episode history are not saved.
+
+The official actor has a matching large actor shape but different trained weights, observations preprocessing and physics assumptions. The large browser actor is newly initialized, not an official pretrained policy. Successful recovery requires training and evaluation.

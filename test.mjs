@@ -34,3 +34,29 @@ const str='{"kind":"getup"}', hdr=new TextEncoder().encode(`{'descr': '<U${str.l
 buf.set([147,78,85,77,80,89,1,0]);new DataView(buf.buffer).setUint16(8,hdr.length,true);buf.set(hdr,10);for(let i=0;i<str.length;i++)new DataView(buf.buffer).setUint32(10+hdr.length+4*i,str.charCodeAt(i),true);
 assert.equal(npy(buf).a,str);
 console.log('Policy metadata, bounds and action decoder tests passed');
+
+// Both selectable architectures, full-network training and compatible checkpoints.
+const {ARCHITECTURES}=await import('./ppo.js');
+const big=new PPO('large');
+assert.deepEqual(big.actor.sizes,[45,512,256,128,12]);
+assert.deepEqual(big.critic.sizes,[45,512,256,128,1]);
+assert.equal(big.actor.count,189324);assert.equal(big.critic.count,187905);
+for(const net of [big.actor,big.critic]){
+  const c=net.forward(x),dy=Float64Array.from(c.y,(_,i)=>.1+i*.03),g=net.grads();net.backward(c,dy,g);
+  const objective=()=>net.forward(x).y.reduce((a,y,i)=>a+y*dy[i],0);
+  for(let i=0;i<net.layers.length;i++){
+    const l=net.layers[i];for(const j of [0,Math.floor(l.p.length/2),l.p.length-1]){
+      const orig=l.p[j],eps=1e-5;l.p[j]=orig+eps;const hi=objective();l.p[j]=orig-eps;const lo=objective();l.p[j]=orig;
+      assert.ok(Math.abs(g[i][j]-(hi-lo)/(2*eps))<1e-6,'large-network gradient mismatch');
+    }
+  }
+}
+const bBefore=[big.actor,big.critic].map(n=>n.layers.map(l=>l.p.slice()));
+for(let e=0;e<2;e++)for(let t=0;t<8;t++){const o=Array.from({length:45},(_,i)=>Math.sin(i+t+e));big.add(big.act(o,true),t%3-1,t===7)}
+assert.ok(big.beginUpdate(.0003));assert.ok(big.advanceUpdate());assert.equal(big.progress.processed,8);assert.equal(big.actorAdam.t,0);while(big.advanceUpdate()){}
+assert.equal(big.updates,1);assert.equal(big.actorAdam.t,4);assert.equal(big.criticAdam.t,4);
+for(const [i,net] of [big.actor,big.critic].entries())for(const [j,l] of net.layers.entries()){assert.ok(l.p.every(Number.isFinite));assert.ok(l.p.some((v,k)=>v!==bBefore[i][j][k]),'large layer unchanged')}
+const bCheckpoint=JSON.parse(JSON.stringify(big.export()));const bRestored=PPO.from(bCheckpoint);assert.equal(bRestored.architecture,'large');assert.deepEqual(bRestored.act(x,false).a,big.act(x,false).a);assert.equal(bRestored.act(x,false).v,big.act(x,false).v);assert.equal(bRestored.actorAdam.t,0);
+assert.throws(()=>PPO.from({...bCheckpoint,architecture:'small'}),/architecture/);assert.throws(()=>PPO.from({...bCheckpoint,critic:p.critic.export()}),/architecture/);assert.throws(()=>new PPO('bad'),/Unsupported/);
+const legacy=p.export();delete legacy.architecture;assert.equal(PPO.from(legacy).architecture,'small');assert.equal(p.architecture,'small');assert.equal(ARCHITECTURES.small.actor[1],64);
+console.log('Large architecture: parameter counts, finite-difference gradients, incremental PPO, every-layer updates, checkpoint compatibility and legacy import passed');
