@@ -45,3 +45,7 @@ The app fetches MangDang's published SKU1 MJCF and calibration and strips mesh a
 Upstream sources: [Mini Pupper RL](https://github.com/mangdangroboticsclub/mini-pupper-4-rl), [Mini Pupper Sim](https://github.com/mangdangroboticsclub/mini-pupper-4-sim), [MuJoCo](https://github.com/google-deepmind/mujoco). The application retrieves upstream files at runtime from their main branches; upstream changes may affect compatibility. MuJoCo is used via its official npm package. The model and policy remain subject to their original repository licenses. Three.js and fflate are npm dependencies.
 
 Validation: JS syntax and reward/PPO unit tests were run. The development container has no network access to npm or GitHub raw downloads; the full browser build, WASM startup, and robot recovery have not been verified. GitHub Actions runs the unit tests and build during deployment; test the browser before presenting.
+
+## Initialization repair (v2)
+
+The reduced SKU1 collision model and stand calibration are bundled (`sku1.xml`, `sku1-stand.json`); no runtime GitHub download is needed to show the robot. The official actor remains an optional asynchronous download. MuJoCo WASM is explicitly imported as a Vite asset. The status and diagnostic panel identify the failing initialization stage. `npm install` resolves the available MuJoCo version; commit the resulting lockfile to reproduce that version. The reduced model retains the 12-joint/tendon layout but is not the exact calibrated plant. Full browser integration still requires testing on a machine with npm access.
