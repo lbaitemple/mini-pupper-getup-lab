@@ -1,6 +1,6 @@
 # Mini Pupper Get-up Lab
 
-A static teaching website for *Physical AI for Everyone*. Live MuJoCo physics (WebAssembly), not prerecorded motion. Chrome or Edge on a desktop is recommended. No Python, GPU or backend is needed by the visitor. Network access is needed to retrieve the upstream SKU1 XML and actor files from GitHub.
+A static teaching website for *Physical AI for Everyone*. Live MuJoCo physics (WebAssembly), not prerecorded motion. Chrome or Edge on a desktop is recommended. No Python, GPU or backend is needed by the visitor. The model and calibration are bundled; network access is needed to install npm dependencies and optionally load the official actor from GitHub.
 
 ## Publish with GitHub Pages
 
@@ -40,12 +40,18 @@ Open the local URL shown by Vite (normally `http://localhost:5173`). `npm run bu
 
 ## Model and limitations
 
-The app fetches MangDang's published SKU1 MJCF and calibration and strips mesh and ghost geometry, replacing feet with spheres, adding a display box and a plane. It retains the 12 actuator topology and four knee-drive tendons, original CAD inertias and position servos. It does not reproduce the calibrated MD-300 actuator dynamics, measured mass randomization, joint limit envelope, GPU terrain, sensor noise, or exact action decoder. The official actor is loaded from the original NPZ and evaluated using its ELU layers; applying it to this different plant is experimental, not a validated recovery result. Browser PPO is a small educational implementation with SGD, not the official neural PPO trainer. This page is for simulation only.
+The app bundles an adaptation of MangDang's published SKU1 MJCF and calibration with mesh and ghost geometry removed, feet replaced by spheres, and a display box and plane added. It retains the 12 actuator topology and four knee-drive tendons, original CAD inertias and position servos. It does not reproduce the calibrated MD-300 actuator dynamics, measured mass randomization, joint limit envelope, GPU terrain, sensor noise, or exact action decoder. The official actor is loaded from the original NPZ and evaluated using its ELU layers; applying it to this different plant is experimental, not a validated recovery result. Browser PPO is a small educational implementation with SGD, not the official neural PPO trainer. This page is for simulation only.
 
-Upstream sources: [Mini Pupper RL](https://github.com/mangdangroboticsclub/mini-pupper-4-rl), [Mini Pupper Sim](https://github.com/mangdangroboticsclub/mini-pupper-4-sim), [MuJoCo](https://github.com/google-deepmind/mujoco). The application retrieves upstream files at runtime from their main branches; upstream changes may affect compatibility. MuJoCo is used via its official npm package. The model and policy remain subject to their original repository licenses. Three.js and fflate are npm dependencies.
+Upstream sources: [Mini Pupper RL](https://github.com/mangdangroboticsclub/mini-pupper-4-rl), [Mini Pupper Sim](https://github.com/mangdangroboticsclub/mini-pupper-4-sim), [MuJoCo](https://github.com/google-deepmind/mujoco). The application retrieves the optional actor at runtime from its main branch; upstream changes may affect compatibility. MuJoCo is used via its official npm package. The model and policy remain subject to their original repository licenses. Three.js and fflate are npm dependencies.
 
 Validation: JS syntax and reward/PPO unit tests were run. The development container has no network access to npm or GitHub raw downloads; the full browser build, WASM startup, and robot recovery have not been verified. GitHub Actions runs the unit tests and build during deployment; test the browser before presenting.
 
 ## Initialization repair (v2)
 
 The reduced SKU1 collision model and stand calibration are bundled (`sku1.xml`, `sku1-stand.json`); no runtime GitHub download is needed to show the robot. The official actor remains an optional asynchronous download. MuJoCo WASM is explicitly imported as a Vite asset. The status and diagnostic panel identify the failing initialization stage. `npm install` resolves the available MuJoCo version; commit the resulting lockfile to reproduce that version. The reduced model retains the 12-joint/tendon layout but is not the exact calibrated plant. Full browser integration still requires testing on a machine with npm access.
+
+## v3 rendering repair
+
+The viewer now composes world body transforms (`xpos`, `xmat`) with each collision geometry's local transform (`geom_pos`, `geom_quat`). It copies WASM buffers before rendering, validates numeric transforms, and can fall back to the direct world geometry transforms. A Canvas 2D projection of the same live physics geometry is available if WebGL initialization or rendering throws an exception; it also supports dragging and zooming. No scripted recovery is used in fallback mode. The status distinguishes physics reset from drawing; the detailed error remains visible if both transform paths fail. If the robot does not appear, copy the exact error under Live physics or from Chrome's console (Command+Option+J).
+
+`npm test` includes transform composition, 180-degree orientation and fallback tests in addition to reward/PPO tests. npm registry access is unavailable in the packaging environment, so the actual WASM/Three.js browser integration remains unverified. The official actor is optional and remains experimental on the simplified plant.
