@@ -3,3 +3,19 @@
 #startup{white-space:pre-wrap;overflow-wrap:anywhere;padding:12px;border:1px solid #40536a;border-radius:8px;margin:8px 0;color:#e8c696;font-size:13px}#startup[hidden]{display:none}
 
 #view canvas{touch-action:none} #viewMode{color:var(--accent)}
+
+/* Three-column presentation dashboard: physics | rewards | PPO training. */
+header,main,footer{max-width:1840px}
+main{align-items:start;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) minmax(0,1fr)}
+.viewer,.rewards,.training{grid-column:auto;min-width:0}
+.notes{grid-column:1/-1}
+.training .head{align-items:flex-start;gap:4px}
+.training .head span{line-height:1.4}
+.training .controls label{min-width:100px}
+.training .metrics>div{min-width:0}
+.training .metrics strong{font-size:clamp(18px,1.65vw,25px)}
+.training .chart canvas,.rewards .chart canvas{display:block;width:100%;height:auto}
+#view{height:clamp(320px,45vh,520px)}
+@media(min-width:1050px) and (max-width:1350px){header,main,footer{padding-left:16px;padding-right:16px}main{gap:12px}.panel{padding:14px}.weight{grid-template-columns:82px minmax(0,1fr) 30px}.controls label{min-width:90px}.controls select{min-width:0;width:100%}.metrics strong{font-size:21px}}
+@media(max-width:1049px){main{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}.training{grid-column:1/-1}}
+@media(max-width:800px){main{grid-template-columns:1fr}.viewer,.rewards,.training{grid-column:1/-1}#view{height:320px}}
