@@ -89,3 +89,38 @@ The official actor has a matching large actor shape but different trained weight
 
 ### Reward monitor time axis
 The cumulative reward chart begins at (0 s, 0 reward) and uses a fixed 0–8 s simulated-time axis with ticks every 2 seconds (100 policy steps). An early recovery ends the plotted line at the actual elapsed time. The monitor also displays elapsed time and step count; both reset for each new episode. The playback speed does not change the simulated-time axis.
+
+## Parallel CPU training edition
+
+Start the website as before (`npm install`, `npm test`, `npm run dev`). The
+training panel now offers 1, 2, 4, 8 or 16 independent headless MuJoCo WebAssembly
+workers and 1, 2, 4 or 8 complete episodes per worker per PPO update. The default
+selects up to four workers based on the browser's reported logical CPU count and
+two episodes per worker. Start with 2–4 workers, then measure throughput before
+increasing the count. A worker count is not a guarantee of dedicated physical cores.
+
+Every batch broadcasts one frozen actor/critic checkpoint. The worker pool waits
+for all complete episodes and concatenates their transitions, preserving terminal
+boundaries for GAE. The shared PPO optimizer then updates the actor and critic.
+Rollout collection is parallel; PPO optimization is still on the main thread and
+runs in short chunks. No SharedArrayBuffer, backend, or special isolation headers
+are required by the application. The MuJoCo dependency is the existing WASM package.
+
+Only worker 1 can be previewed (at up to 10 FPS); turn off live preview to reduce
+rendering/communication overhead. The dashboard reports rollout-only and overall
+policy steps/sec, as well as collected steps. The training chart shows the latest
+500 episodes and is redrawn only when the history changes. The episode count remains
+the full count. Each episode still runs for up to 400 policy steps (8 seconds).
+
+The warm-up curriculum starts from 15°, 30°, or 45° tilts. The original easy,
+mixed and upside-down modes remain available. If randomized starts make initial
+learning difficult, turn off Training-style start for the warm-up. After success
+improves, move to harder poses. This is a teaching strategy, not a validated
+convergence guarantee. Rewards, neural networks and checkpoint format are unchanged.
+
+Stop training to change the architecture, number of workers, reward weights or
+curriculum. Stopping discards an incomplete rollout batch and keeps completed Adam
+minibatch updates. Saved checkpoints from the dual-architecture edition still load.
+The first successful load of a worker requires browser support for module workers
+and the MuJoCo WASM assets. Tests cover the PPO math and mock-worker orchestration;
+real WASM/browser integration and speedup require testing on the target computer.

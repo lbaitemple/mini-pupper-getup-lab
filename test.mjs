@@ -74,3 +74,20 @@ for(const n of [0,100,175,400]){
   assert.equal(calls.dots.at(-1)[0],48+(544-48)*n/400);
 }
 console.log('Fixed reward time axis: reset, 2-second labels, partial and full episode endpoints passed');
+
+// Test the parallel orchestration without a browser or WASM. Fake workers return
+// deliberately staggered complete episodes; the pool must preserve order.
+const {RolloutPool,combineRollouts}=await import('./worker-pool.js');
+const {choosePose,observe,readState}=await import('./rollout-core.js');
+let workerId=0,requests=[];
+class FakeWorker {
+ constructor(){this.i=workerId++;this.closed=false;}
+ postMessage(msg){requests.push({i:this.i,msg});const emit=data=>{if(!this.closed)this.onmessage({data})};if(msg.type==='init'){queueMicrotask(()=>emit({type:'ready'}));return;}
+  setTimeout(()=>{const rows=[{reward:1,done:false},{reward:2,done:true}];emit({type:'progress',id:msg.id,steps:2});emit({type:'result',id:msg.id,steps:2,rows,episodes:[{ret:3,ok:true,worker:this.i}]});},(3-this.i)*2);}
+ terminate(){this.closed=true;}
+}
+const pool=new RolloutPool(3,()=>new FakeWorker());await pool.ready();const snapshot={format:'test',version:42};let reports=0;const results=await pool.collect({checkpoint:snapshot,episodes:1,preview:true},()=>reports++);const merged=combineRollouts(results);assert.equal(reports,3);assert.equal(merged.steps,6);assert.deepEqual(merged.episodes.map(e=>e.worker),[0,1,2]);assert.deepEqual(merged.rows.map(r=>r.done),[false,true,false,true,false,true]);assert.equal(requests.filter(r=>r.msg.type==='rollout'&&r.msg.preview).length,1);assert.ok(requests.filter(r=>r.msg.type==='rollout').every(r=>r.msg.checkpoint===snapshot));assert.throws(()=>combineRollouts([{rows:[{done:false}],steps:1,episodes:[]}]),/Incomplete/);pool.close();assert.ok(pool.slots.every(s=>s.w.closed));
+const cancelPool=new RolloutPool(1,()=>new FakeWorker());await cancelPool.ready();const pending=cancelPool.collect({checkpoint:snapshot,episodes:1,preview:false});cancelPool.close();await assert.rejects(pending,/stopped/);
+for(let i=0;i<100;i++)assert.ok(['15','-15','30','-30','45'].includes(choosePose('warmup')));
+const fakeData={qpos:Float64Array.from([0,0,.07,1,0,0,0]),qvel:new Float64Array(18),xmat:Float64Array.from([1,0,0,0,1,0,0,0,1,1,0,0,0,1,0,0,0,1]),actuator_length:new Float64Array(12),actuator_velocity:new Float64Array(12)};const st=readState(fakeData,new Array(12).fill(0));assert.equal(st.cos,1);const ob=observe(fakeData,st,100,new Array(12).fill(0));assert.equal(ob.length,45);assert.equal(ob[6],.5);assert.equal(ob[5],-1);
+console.log('Parallel worker pool (mock workers): same policy snapshot, progress, ordered episode merge, cancellation, warm-up poses and shared observation layout passed');

@@ -1,0 +1,24 @@
+import loadMujoco from '@mujoco/mujoco';
+import wasmURL from '@mujoco/mujoco/mujoco.wasm?url';
+import modelXML from './sku1.xml?raw';
+import contract from './sku1-stand.json';
+import {PPO} from './ppo.js';
+import {SCALE,BROWSER_DECODER,observe,resetPhysics,advancePhysics,choosePose} from './rollout-core.js';
+let mj,m,d;
+const stand=contract.stand_policy_rad,standJ=contract.stand_joint_rad;
+let initializing;
+async function init(){if(!initializing)initializing=(async()=>{mj=await loadMujoco({locateFile:(name,prefix)=>name.endsWith('.wasm')?wasmURL:prefix+name});m=mj.MjModel.from_xml_string(modelXML);d=new mj.MjData(m);if(m.nq!==19||m.nu!==12)throw Error('Unexpected worker model dimensions')})();await initializing;}
+self.onmessage=async({data:msg})=>{try{
+  await init();if(msg.type==='init'){self.postMessage({type:'ready'});return;}
+  if(msg.type!=='rollout')throw Error('Unknown worker request');
+  const p=PPO.from(msg.checkpoint),episodes=[],rows=[];let steps=0,lastReport=performance.now();
+  for(let e=0;e<msg.episodes;e++){
+    const pose=choosePose(msg.curriculum);let {previous,lastAction}=resetPhysics(mj,m,d,stand,standJ,pose,msg.randomized),hold=0,ret=0,history=[],terms={};
+    for(let step=0;;step++){
+      const rec=p.act(observe(d,previous,step,lastAction),true),r=advancePhysics(mj,m,d,stand,SCALE,BROWSER_DECODER,rec.a,lastAction,previous,hold,step,msg.weights);rows.push({...rec,reward:r.reward,done:r.done});steps++;ret+=r.reward;previous=r.current;lastAction=r.action;hold=r.hold;terms=r.terms;if(msg.preview)history.push([r.reward,ret]);
+      const now=performance.now();if(now-lastReport>=150||r.done){lastReport=now;const report={type:'progress',id:msg.id,steps,completed:e+(r.done?1:0)};if(msg.preview&&!r.bad)report.preview={pose,qpos:Array.from(d.qpos),qvel:Array.from(d.qvel),ctrl:Array.from(d.ctrl),step:step+1,ret,hold,terms,history};self.postMessage(report);}
+      if(r.done){episodes.push({ret,ok:r.ok,pose,steps:step+1,bad:r.bad});break;}
+    }
+  }
+  self.postMessage({type:'result',id:msg.id,rows,episodes,steps});
+}catch(e){self.postMessage({type:'error',id:msg.id,message:String(e.stack||e)});}};
