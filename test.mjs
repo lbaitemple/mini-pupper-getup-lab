@@ -106,3 +106,16 @@ let offset=requests.length;await fastPool.collect({checkpoint:snapshot,episodes:
 let sent=requests.slice(offset);assert.equal(sent.filter(r=>r.msg.preview).length,2);assert.ok(sent.every(r=>r.msg.previewIntervalMs===500));
 offset=requests.length;await fastPool.collect({checkpoint:snapshot,episodes:1,preview:false});assert.ok(requests.slice(offset).every(r=>!r.msg.preview));fastPool.close();
 console.log('Fast workload (2 epochs, 128 samples), both Adam updates, preview selection, and headless messaging passed');
+
+// In headless mode, only worker 1 sends reward histories; no pose arrays are sent.
+const monitorPool=new RolloutPool(3,()=>new FakeWorker());await monitorPool.ready();
+offset=requests.length;await monitorPool.collect({checkpoint:snapshot,episodes:1,preview:false});
+assert.deepEqual(requests.slice(offset).map(r=>[r.msg.rewardMonitor,r.msg.preview]),[[true,false],[false,false],[false,false]]);monitorPool.close();
+// Exercise the actual worker message handler with deterministic mock physics.
+const {readFileSync}=await import('node:fs');const vm=await import('node:vm');
+const workerCode=readFileSync(new URL('./simulation-worker.js',import.meta.url),'utf8').replace(/^import .*;\s*$/gm,'');
+const messages=[];let clock=0;
+const sandbox={self:{postMessage:m=>messages.push(structuredClone(m))},performance:{now:()=>clock+=260},loadMujoco:async()=>({MjModel:{from_xml_string:()=>({nq:19,nu:12})},MjData:class{}}),wasmURL:'',modelXML:'',contract:{stand_policy_rad:[],stand_joint_rad:[]},PPO:{from:()=>({architecture:'small',act:()=>({a:[]})})},SCALE:[],BROWSER_DECODER:{},observe:()=>[],choosePose:()=> '45',resetPhysics:()=>({previous:{cos:0,z:.03},lastAction:[]}),advancePhysics:(mj,m,d,stand,scale,dec,a,last,prev,hold,step)=>({current:{cos:.5,z:.06},action:[],hold:0,terms:{upright:1},reward:1,done:step===3,ok:step===3,bad:false})};
+vm.runInNewContext(workerCode,sandbox);await sandbox.self.onmessage({data:{type:'rollout',id:1,workerIndex:0,checkpoint:{architecture:'small'},episodes:1,preview:false,rewardMonitor:true,weights:{}}});
+const telemetry=messages.filter(m=>m.rewardMonitor);assert.ok(telemetry.length>=2);assert.ok(messages.every(m=>!m.preview));assert.deepEqual(telemetry.at(-1).rewardMonitor.history,[[1,1],[1,2],[1,3],[1,4]]);assert.equal(telemetry.at(-1).rewardMonitor.step,4);assert.equal(telemetry.at(-1).rewardMonitor.ret,4);assert.equal(telemetry.at(-1).rewardMonitor.ok,true);assert.ok(telemetry[0].rewardMonitor.step<4);assert.equal(messages.at(-1).type,'result');
+console.log('Headless reward telemetry: worker 1 only, partial and terminal histories, no geometry payloads passed');

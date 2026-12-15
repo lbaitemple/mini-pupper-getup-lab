@@ -6,7 +6,7 @@ export class RolloutPool {
   }
   request(slot,msg,progress){return new Promise((resolve,reject)=>{if(this.closed)return reject(Error('Worker pool closed'));if(slot.pending)return reject(Error('Worker already busy'));slot.pending={id:msg.id,resolve,reject,progress};try{slot.w.postMessage(msg)}catch(e){slot.pending=null;reject(e)}})}
   async ready(){await Promise.all(this.slots.map(s=>this.request(s,{type:'init'})))}
-  async collect(options,progress){const id=++this.sequence;return Promise.all(this.slots.map((s,i)=>this.request(s,{...options,type:'rollout',id,workerIndex:i,preview:!!options.preview&&i<(options.previewWorkers||1),previewIntervalMs:options.previewIntervalMs||150},progress)))}
+  async collect(options,progress){const id=++this.sequence;return Promise.all(this.slots.map((s,i)=>this.request(s,{...options,type:'rollout',id,workerIndex:i,rewardMonitor:i===0,preview:!!options.preview&&i<(options.previewWorkers||1),previewIntervalMs:options.previewIntervalMs||150},progress)))}
   close(){this.closed=true;for(const s of this.slots){s.w.terminate();s.pending?.reject(Error('Training stopped'));s.pending=null;}}
 }
 // GAE resets at every episode boundary; never interleave workers' transitions.
