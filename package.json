@@ -6,12 +6,15 @@
     "dev": "vite --host 0.0.0.0",
     "build": "vite build --base=./",
     "preview": "vite preview",
-    "test": "node test.mjs"
+    "test": "node test.mjs",
+    "test:gpu-math": "node test-gpu-math.mjs"
   },
   "dependencies": {
     "@mujoco/mujoco": "latest",
     "three": "0.180.0",
     "fflate": "0.8.2",
-    "vite": "6.3.5"
+    "vite": "6.3.5",
+    "@tensorflow/tfjs": "4.22.0",
+    "@tensorflow/tfjs-backend-webgpu": "4.22.0"
   }
 }

@@ -91,3 +91,18 @@ const cancelPool=new RolloutPool(1,()=>new FakeWorker());await cancelPool.ready(
 for(let i=0;i<100;i++)assert.ok(['15','-15','30','-30','45'].includes(choosePose('warmup')));
 const fakeData={qpos:Float64Array.from([0,0,.07,1,0,0,0]),qvel:new Float64Array(18),xmat:Float64Array.from([1,0,0,0,1,0,0,0,1,1,0,0,0,1,0,0,0,1]),actuator_length:new Float64Array(12),actuator_velocity:new Float64Array(12)};const st=readState(fakeData,new Array(12).fill(0));assert.equal(st.cos,1);const ob=observe(fakeData,st,100,new Array(12).fill(0));assert.equal(ob.length,45);assert.equal(ob[6],.5);assert.equal(ob[5],-1);
 console.log('Parallel worker pool (mock workers): same policy snapshot, progress, ordered episode merge, cancellation, warm-up poses and shared observation layout passed');
+
+// Fast workload configuration must still update both networks and use complete episodes.
+const fast=new PPO();
+for(let i=0;i<260;i++)fast.add(fast.act(Array.from({length:45},(_,j)=>Math.sin(i+j)*.1),true),i%3-1,i===259);
+assert.throws(()=>fast.beginUpdate(.0003,{epochs:3,minibatch:128}),/workload/);
+assert.ok(fast.beginUpdate(.0003,{epochs:2,minibatch:128}));
+assert.equal(fast.progress.total,6);
+while(fast.advanceUpdate()){}
+assert.equal(fast.updates,1);assert.equal(fast.actorAdam.t,6);assert.equal(fast.criticAdam.t,6);
+assert.ok(Number.isFinite(fast.stats.actorLoss));assert.ok(Number.isFinite(fast.stats.criticLoss));
+const fastPool=new RolloutPool(4,()=>new FakeWorker());await fastPool.ready();
+let offset=requests.length;await fastPool.collect({checkpoint:snapshot,episodes:1,preview:true,previewWorkers:2,previewIntervalMs:500});
+let sent=requests.slice(offset);assert.equal(sent.filter(r=>r.msg.preview).length,2);assert.ok(sent.every(r=>r.msg.previewIntervalMs===500));
+offset=requests.length;await fastPool.collect({checkpoint:snapshot,episodes:1,preview:false});assert.ok(requests.slice(offset).every(r=>!r.msg.preview));fastPool.close();
+console.log('Fast workload (2 epochs, 128 samples), both Adam updates, preview selection, and headless messaging passed');
