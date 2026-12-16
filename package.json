@@ -1,0 +1,20 @@
+{
+  "name": "mini-pupper-two-edition-lab",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "build": "vite build --base=./",
+    "preview": "vite preview",
+    "test": "node classic/test.mjs && node webgpu/test.mjs && node test-tabs.mjs",
+    "test:gpu-math": "node webgpu/test-gpu-math.mjs"
+  },
+  "dependencies": {
+    "@mujoco/mujoco": "latest",
+    "three": "0.180.0",
+    "fflate": "0.8.2",
+    "vite": "6.3.5",
+    "@tensorflow/tfjs": "4.22.0",
+    "@tensorflow/tfjs-backend-webgpu": "4.22.0"
+  }
+}
